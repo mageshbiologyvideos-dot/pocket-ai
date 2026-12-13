@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <!-- Makes the app fit mobile screens properly and resize cleanly when the keyboard opens -->
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, interactive-widget=resizes-content" />
+  <meta name="theme-color" content="#0f172a" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>Pocket AI</title>
+
+  <style>
+    /* === 1. COLORS & THEME (Dark Mode, Easy on the Eyes) === */
+    :root {
+      --bg: #0b1120;
+      --surface: #151e32;
+      --surface-2: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --user-bubble: #0369a1;
+      --ai-bubble: #1e293b;
+      --danger: #ef4444;
+      --ok: #22c55e;
+      --warn: #f59e0b;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      height: 100dvh; /* Adapts to mobile browser address bar & keyboard */
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Tamil", sans-serif;
+      font-size: 17px; /* Big, readable text for mobile */
+      line-height: 1.5;
+      overflow: hidden;
+    }
+
+    /* Main app layout: Header at top, Chat in middle, Input at bottom */
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      max-width: 820px;
+      margin: 0 auto;
+      background: var(--bg);
+    }
+
+    /* === 2. TOP HEADER BAR === */
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 12px 14px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .title-area {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+
+    .title {
+      font-size: 1.1rem;
+      font-weight: 700;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .status-badge {
+      font-size: 0.78rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dot {
+      display: inline-block;
+      width: 9px;
+      height: 9px;
+      border-radius: 50%;
+      background: var(--warn);
+    }
+    .dot.ready { background: var(--ok); }
+    .dot.error { background: var(--danger); }
+
+    .header-actions {
+      display: flex;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 0.9rem;
+      font-weight: 600;
+      cursor: pointer;
+      min-height: 42px;
+    }
+    .icon-btn:active { opacity: 0.8; }
+
+    /* === 3. BANNERS (Download Progress & WebGPU / Gemini Setup) === */
+    .banner {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: 12px 14px;
+      flex-shrink: 0;
+    }
+    .hidden { display: none !important; }
+
+    .progress-label {
+      font-size: 0.88rem;
+      color: var(--text);
+      margin-bottom: 8px;
+      display: flex;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .progress-track {
+      width: 100%;
+      height: 10px;
+      background: var(--surface-2);
+      border-radius: 999px;
+      overflow: hidden;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, var(--accent-dark), var(--accent));
+      transition: width 0.2s ease;
+    }
+
+    .fallback-box {
+      background: #1e1b2e;
+      border: 1px solid #6366f1;
+      border-radius: 12px;
+      padding: 12px;
+      font-size: 0.92rem;
+    }
+    .fallback-box p { margin-bottom: 8px; }
+    .fallback-box a { color: var(--accent); }
+
+    .key-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 8px;
+    }
+
+    .key-row input {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 16px;
+    }
+
+    .primary-btn {
+      background: var(--accent-dark);
+      color: #fff;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      min-height: 44px;
+    }
+
+    /* === 4. CHAT MESSAGES AREA === */
+    .chat-box {
+      flex: 1;
+      overflow-y: auto;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    .empty-state {
+      margin: auto;
+      text-align: center;
+      color: var(--text-muted);
+      max-width: 340px;
+      padding: 20px;
+    }
+    .empty-state h2 {
+      color: var(--text);
+      font-size: 1.25rem;
+      margin-bottom: 8px;
+    }
+
+    .msg {
+      display: flex;
+      flex-direction: column;
+      max-width: 90%;
+    }
+    .msg.user { align-self: flex-end; }
+    .msg.ai { align-self: flex-start; width: 100%; max-width: 94%; }
+
+    .bubble {
+      padding: 12px 15px;
+      border-radius: 16px;
+      word-wrap: break-word;
+      white-space: pre-wrap;
+    }
+    .msg.user .bubble {
+      background: var(--user-bubble);
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .msg.ai .bubble {
+      background: var(--ai-bubble);
+      border: 1px solid var(--border);
+      border-bottom-left-radius: 4px;
+    }
+
+    /* Collapsible "Thinking..." box inside AI messages */
+    details.think-box {
+      background: rgba(15, 23, 42, 0.7);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      font-size: 0.88rem;
+      color: var(--text-muted);
+    }
+    details.think-box summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--accent);
+      user-select: none;
+    }
+    .think-content {
+      margin-top: 8px;
+      white-space: pre-wrap;
+      border-top: 1px solid var(--border);
+      padding-top: 8px;
+    }
+
+    /* Live search status & clickable source links */
+    .search-note {
+      font-size: 0.82rem;
+      color: var(--accent);
+      margin-bottom: 8px;
+      display: block;
+    }
+    .sources-box {
+      margin-top: 10px;
+      padding-top: 8px;
+      border-top: 1px solid var(--border);
+      font-size: 0.84rem;
+    }
+    .sources-box strong {
+      display: block;
+      color: var(--text-muted);
+      margin-bottom: 4px;
+    }
+    .sources-box a {
+      display: block;
+      color: var(--accent);
+      text-decoration: none;
+      margin-bottom: 4px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    /* === 5. BOTTOM INPUT BAR === */
+    .input-bar {
+      display: flex;
+      align-items: flex-end;
+      gap: 8px;
+      padding: 10px 12px;
+      background: var(--surface);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    textarea#userInput {
+      flex: 1;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 11px 14px;
+      font-family: inherit;
+      font-size: 17px; /* Prevents Android Chrome auto-zoom */
+      resize: none;
+      max-height: 130px;
+      min-height: 48px;
+      line-height: 1.4;
+    }
+    textarea#userInput:focus {
+      outline: 2px solid var(--accent);
+      border-color: transparent;
+    }
+
+    .send-btn, .stop-btn {
+      border: none;
+      border-radius: 14px;
+      padding: 0 16px;
+      height: 48px;
+      font-size: 0.95rem;
+      font-weight: 700;
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .send-btn { background: var(--accent-dark); color: #fff; }
+    .send-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .stop-btn { background: var(--danger); color: #fff; }
+
+    /* === 6. SETTINGS MODAL === */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.7);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 50;
+    }
+
+    .modal {
+      width: 100%;
+      max-width: 600px;
+      background: var(--surface);
+      border-top-left-radius: 20px;
+      border-top-right-radius: 20px;
+      border-top: 1px solid var(--border);
+      padding: 18px 16px 24px;
+      max-height: 85dvh;
+      overflow-y: auto;
+    }
+
+    .modal-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .modal-header h3 { font-size: 1.15rem; }
+
+    .setting-item {
+      margin-bottom: 16px;
+    }
+    .setting-item label {
+      display: block;
+      font-weight: 600;
+      margin-bottom: 6px;
+      font-size: 0.95rem;
+    }
+    .setting-item select,
+    .setting-item input[type="password"],
+    .setting-item input[type="text"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 11px 12px;
+      font-size: 16px;
+    }
+
+    .toggle-row {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 10px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .toggle-row input[type="checkbox"] {
+      width: 22px;
+      height: 22px;
+      accent-color: var(--accent);
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="header">
+      <div class="title-area">
+        <div class="title">
+          <span class="dot" id="statusDot"></span>
+          <span>Pocket AI</span>
+        </div>
+        <div class="status-badge" id="statusText">Checking device...</div>
+      </div>
+      <div class="header-actions">
+        <button class="icon-btn" id="newChatBtn" title="Start a new chat">+ New</button>
+        <button class="icon-btn" id="settingsBtn" title="Open settings">Settings</button>
+      </div>
+    </header>
+
+    <!-- Model Download Progress Bar (Shown while downloading WebLLM model) -->
+    <div class="banner hidden" id="progressBanner">
+      <div class="progress-label">
+        <span id="progressLabel">Downloading AI model (cached for offline use)...</span>
+        <span id="progressPct">0%</span>
+      </div>
+      <div class="progress-track">
+        <div class="progress-fill" id="progressFill"></div>
+      </div>
+    </div>
+
+    <!-- WebGPU Not Supported -> Gemini API Fallback Box -->
+    <div class="banner hidden" id="fallbackBanner">
+      <div class="fallback-box">
+        <p><strong>WebGPU is not supported on this phone's browser.</strong></p>
+        <p>Switched automatically to <strong>Gemini API Mode</strong>. Paste your free Gemini API key below (saved only on your phone):</p>
+        <p><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Get a free Gemini API key here</a></p>
+        <div class="key-row">
+          <input type="password" id="quickKeyInput" placeholder="Paste Gemini API key (AIza...)" />
+          <button class="primary-btn" id="quickKeySave">Save</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Chat History Area -->
+    <main class="chat-box" id="chatBox">
+      <div class="empty-state" id="emptyState">
+        <h2>Vanakkam! Ask anything</h2>
+        <p>Ask in English or Tamil (தமிழ்). Works locally on your phone, with live web info when online.</p>
+      </div>
+    </main>
+
+    <!-- Bottom Message Input -->
+    <footer class="input-bar">
+      <textarea id="userInput" rows="1" placeholder="Ask in English or தமிழ்..."></textarea>
+      <button class="send-btn" id="sendBtn">Send</button>
+      <button class="stop-btn hidden" id="stopBtn">Stop</button>
+    </footer>
+  </div>
+
+  <!-- Settings Panel (Slide-up Sheet) -->
+  <div class="modal-backdrop hidden" id="settingsModal">
+    <div class="modal">
+      <div class="modal-header">
+        <h3>Settings</h3>
+        <button class="icon-btn" id="closeSettingsBtn">Done</button>
+      </div>
+
+      <div class="setting-item">
+        <label for="modelSelect">Local AI Model (WebGPU)</label>
+        <select id="modelSelect">
+          <option value="Qwen3-1.7B-q4f16_1-MLC">Qwen3 1.7B (Best quality, ~1.1 GB)</option>
+          <option value="Qwen3-0.6B-q4f16_1-MLC">Qwen3 0.6B (Fastest &amp; lightest, ~0.6 GB)</option>
+          <option value="Llama-3.2-1B-Instruct-q4f16_1-MLC">Llama 3.2 1B (English-focused, ~0.8 GB)</option>
+        </select>
+      </div>
+
+      <div class="setting-item">
+        <label for="tempRange">Temperature (Creativity): <span id="tempVal">0.6</span></label>
+        <input type="range" id="tempRange" min="0" max="1.2" step="0.1" value="0.6" />
+      </div>
+
+      <div class="toggle-row">
+        <label for="thinkingToggle">Thinking Mode (Show reasoning)</label>
+        <input type="checkbox" id="thinkingToggle" checked />
+      </div>
+
+      <div class="toggle-row">
+        <label for="searchToggle">Live Search (News, weather, latest info)</label>
+        <input type="checkbox" id="searchToggle" checked />
+      </div>
+
+      <div class="setting-item" style="margin-top: 16px;">
+        <label for="apiKeyInput">Gemini API Key (Fallback if no WebGPU)</label>
+        <input type="password" id="apiKeyInput" placeholder="AIza... (saved only on this device)" />
+      </div>
+
+      <div class="toggle-row" style="border-bottom: none;">
+        <label for="forceGeminiToggle">Use Gemini API instead of Local AI</label>
+        <input type="checkbox" id="forceGeminiToggle" />
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    // === 1. IMPORT WEBLLM DIRECTLY FROM CDN (No installation needed) ===
+    import { CreateMLCEngine } from "https://esm.run/@mlc-ai/web-llm";
+
+    // === 2. GRAB PAGE ELEMENTS ===
+    const statusDot = document.getElementById("statusDot");
+    const statusText = document.getElementById("statusText");
+    const progressBanner = document.getElementById("progressBanner");
+    const progressLabel = document.getElementById("progressLabel");
+    const progressPct = document.getElementById("progressPct");
+    const progressFill = document.getElementById("progressFill");
+    const fallbackBanner = document.getElementById("fallbackBanner");
+    const quickKeyInput = document.getElementById("quickKeyInput");
+    const quickKeySave = document.getElementById("quickKeySave");
+
+    const chatBox = document.getElementById("chatBox");
+    const emptyState = document.getElementById("emptyState");
+    const userInput = document.getElementById("userInput");
+    const sendBtn = document.getElementById("sendBtn");
+    const stopBtn = document.getElementById("stopBtn");
+    const newChatBtn = document.getElementById("newChatBtn");
+
+    const settingsBtn = document.getElementById("settingsBtn");
+    const settingsModal = document.getElementById("settingsModal");
+    const closeSettingsBtn = document.getElementById("closeSettingsBtn");
+    const modelSelect = document.getElementById("modelSelect");
+    const tempRange = document.getElementById("tempRange");
+    const tempVal = document.getElementById("tempVal");
+    const thinkingToggle = document.getElementById("thinkingToggle");
+    const searchToggle = document.getElementById("searchToggle");
+    const apiKeyInput = document.getElementById("apiKeyInput");
+    const forceGeminiToggle = document.getElementById("forceGeminiToggle");
+
+    // === 3. APP STATE & SAVED SETTINGS (localStorage) ===
+    const STORAGE_KEYS = {
+      settings: "pocket_ai_settings_v1",
+      chat: "pocket_ai_chat_v1",
+      geminiKey: "pocket_ai_gemini_key_v1"
+    };
+
+    const defaultSettings = {
+      model: "Qwen3-1.7B-q4f16_1-MLC",
+      temperature: 0.6,
+      thinking: true,
+      liveSearch: true,
+      forceGemini: false
+    };
+
+    let settings = { ...defaultSettings, ...JSON.parse(localStorage.getItem(STORAGE_KEYS.settings) || "{}") };
+    let chatHistory = JSON.parse(localStorage.getItem(STORAGE_KEYS.chat) || "[]");
+    let geminiKey = localStorage.getItem(STORAGE_KEYS.geminiKey) || "";
+
+    let engine = null;          // Holds the local WebLLM AI engine
+    let webgpuSupported = false;
+    let isGenerating = false;
+    let abortController = null; // Used to stop Gemini API streaming
+
+    // Put saved values into the Settings UI
+    modelSelect.value = settings.model;
+    tempRange.value = settings.temperature;
+    tempVal.textContent = settings.temperature;
+    thinkingToggle.checked = settings.thinking;
+    searchToggle.checked = settings.liveSearch;
+    forceGeminiToggle.checked = settings.forceGemini;
+    apiKeyInput.value = geminiKey;
+    quickKeyInput.value = geminiKey;
+
+    function saveSettings() {
+      localStorage.setItem(STORAGE_KEYS.settings, JSON.stringify(settings));
+    }
+
+    function saveChat() {
+      localStorage.setItem(STORAGE_KEYS.chat, JSON.stringify(chatHistory));
+    }
+
+    function setStatus(text, state = "warn") {
+      statusText.textContent = text;
+      statusDot.className = "dot " + (state === "ready" ? "ready" : state === "error" ? "error" : "");
+    }
+
+    // === 4. CHECK WEBGPU SUPPORT & LOAD LOCAL MODEL ===
+    async function checkWebGPU() {
+      if (!("gpu" in navigator)) return false;
+      try {
+        const adapter = await navigator.gpu.requestAdapter();
+        return !!adapter;
+      } catch {
+        return false;
+      }
+    }
+
+    async function loadLocalModel(modelId) {
+      setStatus("Loading " + modelId.split("-")[0] + "...", "warn");
+      progressBanner.classList.remove("hidden");
+      progressFill.style.width = "0%";
+      progressPct.textContent = "0%";
+
+      try {
+        if (engine) {
+          // Reload if switching models
+          await engine.reload(modelId);
+        } else {
+          engine = await CreateMLCEngine(modelId, {
+            initProgressCallback: (report) => {
+              const pct = Math.round((report.progress || 0) * 100);
+              progressFill.style.width = pct + "%";
+              progressPct.textContent = pct + "%";
+              progressLabel.textContent = report.text || "Downloading model...";
+            }
+          });
+        }
+        progressBanner.classList.add("hidden");
+        setStatus("Local AI Ready (" + modelId.split("-")[0] + ")", "ready");
+      } catch (err) {
+        console.error(err);
+        progressBanner.classList.add("hidden");
+        setStatus("Model load failed — try 0.6B or Gemini", "error");
+        fallbackBanner.classList.remove("hidden");
+      }
+    }
+
+    async function initApp() {
+      renderAllMessages();
+      webgpuSupported = await checkWebGPU();
+
+      if (!webgpuSupported || settings.forceGemini) {
+        if (!webgpuSupported) {
+          setStatus("No WebGPU — Gemini API Mode", "error");
+          if (!geminiKey) fallbackBanner.classList.remove("hidden");
+        } else {
+          setStatus("Gemini API Mode", geminiKey ? "ready" : "warn");
+          if (!geminiKey) fallbackBanner.classList.remove("hidden");
+        }
+        return;
+      }
+
+      await loadLocalModel(settings.model);
+    }
+
+    // === 5. LIVE INFORMATION SEARCH (Wikipedia + DuckDuckGo + Weather) ===
+    // Checks if the question asks for current/real-time info in English or Tamil
+    function needsLiveInfo(text) {
+      const pattern = /\b(news|latest|today|yesterday|current|now|price|cost|weather|forecast|rain|temperature|score|who won|election|stock|bitcoin|gold|2025|2026)\b|செய்தி|இன்று|நேற்று|தற்போது|விலை|வானிலை|மழை|புதிய/i;
+      return pattern.test(text);
+    }
+
+    // Fetches live data from CORS-friendly APIs in the browser
+    async function fetchLiveContext(query) {
+      if (!navigator.onLine) {
+        return { offline: true, context: "", sources: [] };
+      }
+
+      const sources = [];
+      const snippets = [];
+      const hasTamil = /[\u0B80-\u0BFF]/.test(query);
+
+      // Helper to stop slow requests after 5 seconds
+      const withTimeout = (url) => {
+        const ctrl = new AbortController();
+        setTimeout(() => ctrl.abort(), 5000);
+        return fetch(url, { signal: ctrl.signal });
+      };
+
+      try {
+        // A. Weather check using Open-Meteo (free, no key, allows CORS)
+        if (/weather|forecast|temperature|rain|வானிலை|மழை|வெயில்/i.test(query)) {
+          const cityMatch = query.match(/(?:in|at|for)\s+([a-zA-Z\s]{2,30})/i);
+          const city = cityMatch ? cityMatch[1].trim() : "Chennai";
+          const geoRes = await withTimeout(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(city)}&count=1`);
+          const geoData = await geoRes.json();
+          if (geoData.results && geoData.results[0]) {
+            const loc = geoData.results[0];
+            const wRes = await withTimeout(`https://api.open-meteo.com/v1/forecast?latitude=${loc.latitude}&longitude=${loc.longitude}&current=temperature_2m,relative_humidity_2m,wind_speed_10m,weather_code`);
+            const wData = await wRes.json();
+            if (wData.current) {
+              snippets.push(`Weather in ${loc.name}, ${loc.country}: ${wData.current.temperature_2m}°C, Humidity ${wData.current.relative_humidity_2m}%, Wind ${wData.current.wind_speed_10m} km/h.`);
+              sources.push({ title: `Open-Meteo Weather (${loc.name})`, url: "https://open-meteo.com/" });
+            }
+          }
+        }
+
+        // B. Wikipedia Search API (English + Tamil if Tamil text detected)
+        const wikiLang = hasTamil ? "ta" : "en";
+        const wikiUrl = `https://${wikiLang}.wikipedia.org/w/api.php?action=query&list=search&srsearch=${encodeURIComponent(query)}&srlimit=3&format=json&origin=*`;
+        const wikiRes = await withTimeout(wikiUrl);
+        const wikiData = await wikiRes.json();
+
+        if (wikiData?.query?.search?.length) {
+          for (const item of wikiData.query.search) {
+            const cleanText = item.snippet.replace(/<[^>]+>/g, "");
+            const pageUrl = `https://${wikiLang}.wikipedia.org/wiki/${encodeURIComponent(item.title.replace(/ /g, "_"))}`;
+            snippets.push(`Wikipedia (${item.title}): ${cleanText}`);
+            sources.push({ title: `Wikipedia: ${item.title}`, url: pageUrl });
+          }
+        }
+
+        // C. DuckDuckGo Instant Answer API (free, no key, works with simple GET)
+        const ddgUrl = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+        const ddgRes = await withTimeout(ddgUrl);
+        const ddgData = await ddgRes.json();
+        if (ddgData.AbstractText) {
+          snippets.push(`DuckDuckGo Summary: ${ddgData.AbstractText}`);
+          if (ddgData.AbstractURL) {
+            sources.push({ title: ddgData.Heading || "DuckDuckGo Source", url: ddgData.AbstractURL });
+          }
+        }
+
+        return {
+          offline: false,
+          context: snippets.join("\n"),
+          sources
+        };
+      } catch (err) {
+        // If internet dropped mid-request, mark as offline
+        return { offline: !navigator.onLine, context: snippets.join("\n"), sources };
+      }
+    }
+
+    // === 6. RENDERING CHAT BUBBLES & COLLAPSIBLE THINKING BOX ===
+    function createMessageElement(msg) {
+      const wrap = document.createElement("div");
+      wrap.className = "msg " + (msg.role === "user" ? "user" : "ai");
+
+      const bubble = document.createElement("div");
+      bubble.className = "bubble";
+
+      if (msg.role === "user") {
+        bubble.textContent = msg.content;
+      } else {
+        // Optional search/offline notice
+        if (msg.searchNote) {
+          const note = document.createElement("span");
+          note.className = "search-note";
+          note.textContent = msg.searchNote;
+          bubble.appendChild(note);
+        }
+
+        // Collapsible "Thinking..." box
+        const details = document.createElement("details");
+        details.className = "think-box" + (msg.thinking ? "" : " hidden");
+        const summary = document.createElement("summary");
+        summary.textContent = msg.isThinking ? "Thinking..." : "Thought process";
+        const thinkDiv = document.createElement("div");
+        thinkDiv.className = "think-content";
+        thinkDiv.textContent = msg.thinking || "";
+        details.appendChild(summary);
+        details.appendChild(thinkDiv);
+        bubble.appendChild(details);
+
+        // Final Answer text
+        const answerDiv = document.createElement("div");
+        answerDiv.className = "answer-content";
+        answerDiv.textContent = msg.content || "";
+        bubble.appendChild(answerDiv);
+
+        // Source links (if live search found any)
+        if (msg.sources && msg.sources.length > 0) {
+          const srcBox = document.createElement("div");
+          srcBox.className = "sources-box";
+          const title = document.createElement("strong");
+          title.textContent = "Sources:";
+          srcBox.appendChild(title);
+          msg.sources.forEach((s) => {
+            const a = document.createElement("a");
+            a.href = s.url;
+            a.target = "_blank";
+            a.rel = "noopener";
+            a.textContent = "🔗 " + s.title;
+            srcBox.appendChild(a);
+          });
+          bubble.appendChild(srcBox);
+        }
+      }
+
+      wrap.appendChild(bubble);
+      return wrap;
+    }
+
+    function renderAllMessages() {
+      chatBox.innerHTML = "";
+      if (chatHistory.length === 0) {
+        chatBox.appendChild(emptyState);
+        return;
+      }
+      chatHistory.forEach((m) => chatBox.appendChild(createMessageElement(m)));
+      chatBox.scrollTop = chatBox.scrollHeight;
+    }
+
+    // Splits streaming text into <think>...</think> and final answer
+    function splitThinking(rawText) {
+      const startIdx = rawText.indexOf("<think>");
+      if (startIdx === -1) {
+        return { thinking: "", answer: rawText, isThinking: false };
+      }
+      const endIdx = rawText.indexOf("</think>", startIdx);
+      if (endIdx === -1) {
+        // Still inside <think> block
+        return {
+          thinking: rawText.slice(startIdx + 7).trim(),
+          answer: "",
+          isThinking: true
+        };
+      }
+      return {
+        thinking: rawText.slice(startIdx + 7, endIdx).trim(),
+        answer: rawText.slice(endIdx + 8).trim(),
+        isThinking: false
+      };
+    }
+
+    // === 7. SEND MESSAGE & STREAM AI RESPONSE ===
+    async function handleSend() {
+      const text = userInput.value.trim();
+      if (!text || isGenerating) return;
+
+      const useGemini = !webgpuSupported || settings.forceGemini;
+      if (useGemini && !geminiKey) {
+        fallbackBanner.classList.remove("hidden");
+        alert("Please paste your free Gemini API key first.");
+        return;
+      }
+      if (!useGemini && !engine) {
+        alert("Please wait for the local AI model to finish loading.");
+        return;
+      }
+
+      // Add user's message to chat
+      userInput.value = "";
+      userInput.style.height = "auto";
+      chatHistory.push({ role: "user", content: text });
+      saveChat();
+
+      // Create empty AI message placeholder
+      const aiMsg = {
+        role: "assistant",
+        thinking: "",
+        content: "",
+        isThinking: false,
+        searchNote: "",
+        sources: []
+      };
+      chatHistory.push(aiMsg);
+      renderAllMessages();
+
+      isGenerating = true;
+      sendBtn.classList.add("hidden");
+      stopBtn.classList.remove("hidden");
+
+      // Grab the live DOM nodes for smooth streaming updates
+      const aiBubble = chatBox.lastElementChild.querySelector(".bubble");
+      const thinkBox = aiBubble.querySelector(".think-box");
+      const thinkSummary = thinkBox.querySelector("summary");
+      const thinkContent = thinkBox.querySelector(".think-content");
+      const answerContent = aiBubble.querySelector(".answer-content");
+
+      // Step A: Live Search (if enabled and needed)
+      let liveData = { offline: false, context: "", sources: [] };
+      if (settings.liveSearch && needsLiveInfo(text)) {
+        answerContent.textContent = "Searching live info...";
+        liveData = await fetchLiveContext(text);
+        if (liveData.offline) {
+          aiMsg.searchNote = "Offline mode: answering from local AI without internet.";
+        } else if (liveData.sources.length > 0) {
+          aiMsg.searchNote = "Answered using live web results:";
+          aiMsg.sources = liveData.sources;
+        }
+        answerContent.textContent = "";
+      }
+
+      // Build system instructions (supports English & Tamil + Thinking toggle)
+      const todayStr = new Date().toDateString();
+      const thinkDirective = settings.thinking
+        ? "Think step by step inside <think>...</think> tags before giving your final answer. /think"
+        : "Do not output <think> tags. Answer directly. /no_think";
+
+      const systemPrompt =
+        `You are a helpful, concise AI assistant. Today's date is ${todayStr}. ` +
+        `Reply in the same language as the user (English or Tamil தமிழ்). ` +
+        thinkDirective +
+        (liveData.context ? `\n\nUse this live web context to answer accurately:\n${liveData.context}` : "");
+
+      // Prepare recent conversation history (last 8 messages to fit phone memory)
+      const apiMessages = [
+        { role: "system", content: systemPrompt },
+        ...chatHistory.slice(-9, -1).map((m) => ({
+          role: m.role === "user" ? "user" : "assistant",
+          content: m.content
+        }))
+      ];
+
+      try {
+        if (!useGemini) {
+          // --- LOCAL WEBLLM STREAMING ---
+          const stream = await engine.chat.completions.create({
+            messages: apiMessages,
+            temperature: settings.temperature,
+            stream: true
+          });
+
+          let fullRaw = "";
+          for await (const chunk of stream) {
+            const delta = chunk.choices[0]?.delta?.content || "";
+            fullRaw += delta;
+            const parsed = splitThinking(fullRaw);
+            aiMsg.thinking = parsed.thinking;
+            aiMsg.content = parsed.answer;
+            aiMsg.isThinking = parsed.isThinking;
+
+            if (parsed.thinking) {
+              thinkBox.classList.remove("hidden");
+              thinkSummary.textContent = parsed.isThinking ? "Thinking..." : "Thought process";
+              thinkContent.textContent = parsed.thinking;
+            }
+            answerContent.textContent = parsed.answer || (parsed.isThinking ? "..." : "");
+            chatBox.scrollTop = chatBox.scrollHeight;
+          }
+        } else {
+          // --- GEMINI API FALLBACK STREAMING ---
+          abortController = new AbortController();
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent?alt=sse&key=${encodeURIComponent(geminiKey)}`;
+
+          const geminiContents = chatHistory.slice(-9, -1).map((m) => ({
+            role: m.role === "user" ? "user" : "model",
+            parts: [{ text: m.content }]
+          }));
+
+          const body = {
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: geminiContents,
+            generationConfig: {
+              temperature: settings.temperature,
+              thinkingConfig: {
+                includeThoughts: settings.thinking,
+                thinkingBudget: settings.thinking ? 2048 : 0
+              }
+            }
+          };
+
+          const res = await fetch(url, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(body),
+            signal: abortController.signal
+          });
+
+          if (!res.ok) {
+            const errJson = await res.json().catch(() => ({}));
+            throw new Error(errJson.error?.message || "Gemini API error " + res.status);
+          }
+
+          const reader = res.body.getReader();
+          const decoder = new TextDecoder();
+          let buffer = "";
+
+          while (true) {
+            const { value, done } = await reader.read();
+            if (done) break;
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split("\n");
+            buffer = lines.pop();
+
+            for (const line of lines) {
+              if (!line.startsWith("data: ")) continue;
+              const jsonStr = line.slice(6).trim();
+              if (!jsonStr || jsonStr === "[DONE]") continue;
+              const data = JSON.parse(jsonStr);
+              const parts = data.candidates?.[0]?.content?.parts || [];
+              for (const p of parts) {
+                if (!p.text) continue;
+                if (p.thought) {
+                  aiMsg.thinking += p.text;
+                  thinkBox.classList.remove("hidden");
+                  thinkSummary.textContent = "Thinking...";
+                  thinkContent.textContent = aiMsg.thinking;
+                } else {
+                  aiMsg.content += p.text;
+                  thinkSummary.textContent = "Thought process";
+                  answerContent.textContent = aiMsg.content;
+                }
+              }
+              chatBox.scrollTop = chatBox.scrollHeight;
+            }
+          }
+        }
+      } catch (err) {
+        if (err.name !== "AbortError") {
+          aiMsg.content = (aiMsg.content ? aiMsg.content + "\n\n" : "") + "Error: " + err.message;
+        }
+      } finally {
+        aiMsg.isThinking = false;
+        isGenerating = false;
+        sendBtn.classList.remove("hidden");
+        stopBtn.classList.add("hidden");
+        saveChat();
+        renderAllMessages(); // Refresh to show source links & final state cleanly
+      }
+    }
+
+    // === 8. BUTTON & INPUT EVENTS ===
+    sendBtn.addEventListener("click", handleSend);
+
+    stopBtn.addEventListener("click", () => {
+      if (engine && webgpuSupported && !settings.forceGemini) {
+        engine.interruptGenerate();
+      }
+      if (abortController) {
+        abortController.abort();
+      }
+    });
+
+    userInput.addEventListener("input", () => {
+      userInput.style.height = "auto";
+      userInput.style.height = Math.min(userInput.scrollHeight, 130) + "px";
+    });
+
+    userInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+
+    newChatBtn.addEventListener("click", async () => {
+      if (isGenerating) return;
+      chatHistory = [];
+      saveChat();
+      renderAllMessages();
+      if (engine) await engine.resetChat();
+    });
+
+    // Save Gemini key from fallback banner
+    quickKeySave.addEventListener("click", () => {
+      geminiKey = quickKeyInput.value.trim();
+      apiKeyInput.value = geminiKey;
+      localStorage.setItem(STORAGE_KEYS.geminiKey, geminiKey);
+      if (geminiKey) {
+        fallbackBanner.classList.add("hidden");
+        setStatus("Gemini API Ready", "ready");
+      }
+    });
+
+    // Settings Modal open/close & changes
+    settingsBtn.addEventListener("click", () => settingsModal.classList.remove("hidden"));
+    closeSettingsBtn.addEventListener("click", async () => {
+      settingsModal.classList.add("hidden");
+      const oldModel = settings.model;
+      const oldForce = settings.forceGemini;
+
+      settings.model = modelSelect.value;
+      settings.temperature = parseFloat(tempRange.value);
+      settings.thinking = thinkingToggle.checked;
+      settings.liveSearch = searchToggle.checked;
+      settings.forceGemini = forceGeminiToggle.checked;
+      saveSettings();
+
+      geminiKey = apiKeyInput.value.trim();
+      quickKeyInput.value = geminiKey;
+      localStorage.setItem(STORAGE_KEYS.geminiKey, geminiKey);
+
+      if (settings.forceGemini || !webgpuSupported) {
+        setStatus("Gemini API Mode", geminiKey ? "ready" : "warn");
+      } else if (settings.model !== oldModel || oldForce !== settings.forceGemini) {
+        await loadLocalModel(settings.model);
+      }
+    });
+
+    tempRange.addEventListener("input", () => {
+      tempVal.textContent = tempRange.value;
+    });
+
+    // Start the app
+    initApp();
+  </script>
+</body>
+</html>
